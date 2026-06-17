@@ -1,0 +1,39 @@
+name: Release
+
+# Fork-only: builds release binaries with build-all.sh and publishes them as a
+# GitHub Release so they can be installed via mise (github:Zeko369/overmind).
+# Asset naming mirrors upstream so mise's matcher resolves them identically.
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # build-all.sh derives the version from git tags
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+
+      - name: Build all targets
+        run: sh build-all.sh
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "$GITHUB_REF_NAME" \
+            --notes "Fork build of overmind including the tmux socket-name-length and \`.overmind.sock\` cleanup fixes (see DarthSim/overmind#204). Built from ${GITHUB_SHA}." \
+            dist/*.gz dist/*.sha256sum
